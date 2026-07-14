@@ -1,59 +1,83 @@
-# PingOne AIC MCP Server — Example
+# PingOne AIC MCP Server
 
-A minimal MCP server using [mcp-go](https://github.com/mark3labs/mcp-go) and **Streamable HTTP** transport, for testing Gemini Enterprise Custom MCP connector integration.
+MCP server that wraps the PingOne AIC (ForgeRock Identity Cloud) managed user API, deployed to Google Cloud Run.
 
 ## Tools
 
 | Tool | Description |
 |---|---|
 | `list_users` | List / filter users in the AIC alpha realm |
-| `provision_user` | Create a new user account |
+| `provision_user` | Create a new user |
 | `deprovision_user` | Delete a user by email |
-| `update_user_status` | Enable or disable a user account |
+| `update_user_status` | Enable or disable a user |
 
-## Transport
+## Setup
 
-Streamable HTTP via `mcp-go`'s `StreamableHTTPServer`. All MCP traffic is served at `/` (root path).
+### 1. GCP prerequisites
 
-The server also exposes OAuth discovery endpoints:
-- `GET /.well-known/oauth-protected-resource` — RFC 9728
-- `GET /.well-known/oauth-authorization-server` — RFC 8414
+```bash
+gcloud auth login
+gcloud config set project YOUR_PROJECT_ID
 
-## Running locally
+# Enable required APIs
+gcloud services enable \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  artifactregistry.googleapis.com \
+  secretmanager.googleapis.com
+
+# Create Artifact Registry repo (only needed once)
+gcloud artifacts repositories create pingone-aic-mcp-repo \
+  --repository-format=docker \
+  --location=us-central1
+
+# Grant Cloud Build permission to deploy to Cloud Run and access secrets
+PROJECT_NUMBER=$(gcloud projects describe YOUR_PROJECT_ID --format='value(projectNumber)')
+gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
+  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+  --role="roles/run.admin"
+gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
+  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+  --role="roles/secretmanager.secretAccessor"
+gcloud iam service-accounts add-iam-policy-binding \
+  ${PROJECT_NUMBER}-compute@developer.gserviceaccount.com \
+  --member="serviceAccount:${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" \
+  --role="roles/iam.serviceAccountUser"
+```
+
+### 2. AIC prerequisites
+
+In the AIC admin console, create a service account and download its private key JWK file.
+
+### 3. Configure and deploy
 
 ```bash
 cp .env.sample .env
-# Fill in AIC_BASE_URL, AIC_ADMIN_CLIENT_ID, AIC_ADMIN_CLIENT_SECRET
-source .env
-go run .
+# Edit .env with your GCP project, AIC tenant URL, and service account UUID
+
+cp /path/to/downloaded-key.jwk ./private_key.jwk
+
+make deploy
 ```
 
-The server listens on `MCP_SERVER_PORT` (default `8080`).
-
-## Running with Docker
+## Test
 
 ```bash
-docker build -t pingone-aic-mcp .
-docker run --env-file .env -p 8080:8080 pingone-aic-mcp
+make test
 ```
 
-## Environment variables
+Calls `list_users` against the live service and prints the result.
 
-| Variable | Required | Description |
-|---|---|---|
-| `MCP_SERVER_PORT` | yes | Port to listen on (Cloud Run expects `8080`) |
-| `AIC_BASE_URL` | yes | AIC tenant base URL, e.g. `https://openam-tenant.forgeblocks.com` |
-| `AIC_ADMIN_CLIENT_ID` | yes | OAuth client ID with `fr:idm:*` scope |
-| `AIC_ADMIN_CLIENT_SECRET` | yes | OAuth client secret |
-| `AIC_REALM` | no | Realm path (default: `alpha`) |
-| `MCP_REQUIRED_SCOPES` | yes | Space-separated scopes advertised in OAuth discovery |
+## Environment variables (`.env`)
 
-## MCP handshake (Streamable HTTP)
-
-```
-POST /   ← initialize
-GET  /   ← open SSE stream
-POST /   ← initialized (notification)
-POST /   ← tools/list
-POST /   ← tools/call  (tool invocation)
-```
+| Variable | Description |
+|---|---|
+| `GCP_PROJECT` | GCP project ID |
+| `GCP_REGION` | GCP region (e.g. `us-central1`) |
+| `ARTIFACT_REPO` | Artifact Registry repo name |
+| `SERVICE_NAME` | Cloud Run service name |
+| `AIC_BASE_URL` | AIC tenant URL, e.g. `https://openam-tenant.forgeblocks.com` |
+| `AIC_ADMIN_CLIENT_ID` | Service account UUID from AIC |
+| `AIC_ADMIN_PRIVATE_KEY_JWK_FILE` | Path to the downloaded private key JWK file |
+| `AIC_REALM` | Realm (default: `alpha`) |
+| `MCP_REQUIRED_SCOPES` | Scopes advertised in OAuth discovery metadata |

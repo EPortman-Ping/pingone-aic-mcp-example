@@ -1,0 +1,80 @@
+{
+  "tools": [
+    {
+      "name": "provision_user",
+      "description": "Create a new user account in PingOne AIC (ForgeRock Identity Cloud). Returns the new user's internal ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "description": "Unique username for the new account (e.g. alice.smith)."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address for the new account (e.g. alice@example.com)."
+          },
+          "first_name": {
+            "type": "string",
+            "description": "User's given name."
+          },
+          "last_name": {
+            "type": "string",
+            "description": "User's family name / surname."
+          },
+          "password": {
+            "type": "string",
+            "description": "Initial password for the account. Must meet AIC complexity requirements."
+          }
+        },
+        "required": ["username", "email", "password"]
+      }
+    },
+    {
+      "name": "deprovision_user",
+      "description": "Permanently delete a user account from PingOne AIC by their email address.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address of the user to delete."
+          }
+        },
+        "required": ["email"]
+      }
+    },
+    {
+      "name": "update_user_status",
+      "description": "Enable or disable a user account in PingOne AIC.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Email address of the user to update."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Set to true to activate the account, false to deactivate it."
+          }
+        },
+        "required": ["email", "enabled"]
+      }
+    },
+    {
+      "name": "list_users",
+      "description": "List or search user accounts in PingOne AIC. Returns id, username, email, name for each matching user.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "Optional OpenIDM query filter (e.g. 'mail sw \"alice\"'). Leave empty to list all users."
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+}

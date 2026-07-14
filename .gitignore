@@ -1,2 +1,5 @@
 .env
+private_key.jwk
 pingone-aic-mcp
+.claude/
+service_aacount.txt
